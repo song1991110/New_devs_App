@@ -1,6 +1,10 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Dict, Any, List
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 async def calculate_monthly_revenue(property_id: str, month: int, year: int, db_session=None) -> Decimal:
     """
@@ -13,7 +17,7 @@ async def calculate_monthly_revenue(property_id: str, month: int, year: int, db_
     else:
         end_date = datetime(year + 1, 1, 1)
         
-    print(f"DEBUG: Querying revenue for {property_id} from {start_date} to {end_date}")
+    logger.info("DEBUG: Querying revenue for %s from %s to %s", property_id, start_date, end_date)
 
     # SQL Simulation (This would be executed against the actual DB)
     query = """
@@ -36,13 +40,12 @@ async def calculate_total_revenue(property_id: str, tenant_id: str) -> Dict[str,
     Aggregates revenue from database.
     """
     try:
-        # Import database pool
-        from app.core.database_pool import DatabasePool
-        
+        # Use the global database pool instance
+        from app.core.database_pool import db_pool
+
         # Initialize pool if needed
-        db_pool = DatabasePool()
         await db_pool.initialize()
-        
+
         if db_pool.session_factory:
             async with db_pool.get_session() as session:
                 # Use SQLAlchemy text for raw SQL
@@ -57,12 +60,13 @@ async def calculate_total_revenue(property_id: str, tenant_id: str) -> Dict[str,
                     WHERE property_id = :property_id AND tenant_id = :tenant_id
                     GROUP BY property_id
                 """)
-                
+                logger.info("Executing revenue query for property=%s tenant=%s", property_id, tenant_id)
                 result = await session.execute(query, {
-                    "property_id": property_id, 
+                    "property_id": property_id,
                     "tenant_id": tenant_id
                 })
                 row = result.fetchone()
+                logger.info("Query result row: %s", row)
                 
                 if row:
                     total_revenue = Decimal(str(row.total_revenue))
